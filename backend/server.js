@@ -18,6 +18,33 @@ app.use((req,res,next)=>{
     if (['POST','PATCH'].includes(req.method) && /^\/api\/shop\/admin\/products(?:\/[^/]+)?\/?$/.test(req.path)) return next();
     json(req,res,next);
 });
+let dbReady;
+
+app.use(async (req, res, next) => {
+    if (!process.env.VERCEL) {
+        return next();
+    }
+
+    try {
+        if (!dbReady) {
+            dbReady = (async () => {
+                await db.query("SELECT 1");
+                await shop.init();
+            })().catch((error) => {
+                dbReady = null;
+                throw error;
+            });
+        }
+
+        await dbReady;
+        next();
+    } catch (error) {
+        console.error("Database error:", error.message);
+        res.status(500).json({
+            message: "Database connection failed"
+        });
+    }
+});
 app.use("/api/products", productsRoutes);
 app.use("/api/shop",shop.router);
 
@@ -43,5 +70,8 @@ async function startServer() {
         process.exitCode = 1; await db.end();
     }
 }
+if (!process.env.VERCEL) {
+    startServer();
+}
 
-startServer();
+module.exports = app;
