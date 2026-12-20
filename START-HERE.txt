@@ -1,0 +1,6 @@
+1. Open this Aryam-Merged folder (contains package.json and backend).
+2. Copy backend/.env.example to backend/.env and set DATABASE_URL to the current Neon aryam_db connection string privately.
+3. Use Node.js 24 LTS. In Git Bash, run npm install --include=optional, then npm --prefix backend install, then npm run dev.
+4. Do not run migrate:mysql. Data already exists.
+5. Optional AI: copy root .env.example to .env and configure your own OpenRouter key.
+6. Local uploads are not shared by Neon.
