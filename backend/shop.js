@@ -31,7 +31,12 @@ async function init(){
 const cookie = req => (req.headers.cookie||'').match(/(?:^|;\s*)gharzeh_session=([a-f0-9]{64})(?:;|$)/)?.[1];
 async function auth(req,res,next){try{const token=cookie(req); if(!token) throw fail(401,'Please sign in'); const [[u]]=await db.execute('SELECT u.id,u.name,u.email,u.role FROM shop_users u JOIN shop_sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires>NOW()',[digest(token)]); if(!u) throw fail(401,'Please sign in'); req.user=u; next();}catch(e){next(e)}}
 function admin(req,res,next){if(req.user.role!=='admin') return next(fail(403,'Admin only'));next()}
-const cookieOptions={httpOnly:true,sameSite:'lax',secure:process.env.COOKIE_SECURE==='true',path:'/'};
+const cookieOptions = {
+    httpOnly: true,
+    sameSite: process.env.COOKIE_SECURE === 'true' ? 'none' : 'lax',
+    secure: process.env.COOKIE_SECURE === 'true',
+    path: '/'
+};
 async function session(res,u){const token=crypto.randomBytes(32).toString('hex');await db.execute('INSERT INTO shop_sessions VALUES (?,?,NOW()+INTERVAL \'7 days\')',[digest(token),u.id]);res.cookie('gharzeh_session',token,{...cookieOptions,maxAge:604800000});res.json({id:u.id,name:u.name,email:u.email,role:u.role});}
 const attempts=new Map();function limit(req,res,next){const now=Date.now();for(const [k,v] of attempts) if(v.until<now) attempts.delete(k);const k=req.ip;const v=attempts.get(k)||{count:0,until:now+600000};v.count++;attempts.set(k,v);if(v.count>20)return next(fail(429,'Try again later'));next()}
 router.post('/register',limit,async(req,res)=>{const name=text(req.body.name,120),email=text(req.body.email,254).toLowerCase(),p=req.body.password;if(!name||!/^\S+@\S+\.\S+$/.test(email)||typeof p!=='string'||p.length<8||p.length>128)throw fail(400,'Invalid name, email or password (8–128 characters)');try{const [r]=await db.execute('INSERT INTO shop_users(name,email,password_hash) VALUES (?,?,?) RETURNING id',[name,email,await hash(p)]);await session(res,{id:r.insertId,name,email,role:'customer'});}catch(e){if(e.code==='23505')throw fail(409,'Email already registered');throw e}});
